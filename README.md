@@ -11,6 +11,42 @@
 - **The settings panel can be dragged by holding down on its title bar.**
 - **The "hide when nothing is playing" control now lives in the bottom-right gear menu**, and the gear's size and position are adjustable from the settings menu.
 -<img width="604" height="801" alt="image" src="https://github.com/user-attachments/assets/4f55cba0-2b13-4ccf-a9c0-838d4e5601da" />
+
+## How the wallpaper and icon layers work (and what we took from Wallpaper Engine)
+
+No Wallpaper Engine source code is used (WE is closed-source); `DesktopLayer.cs` and the icon-layer
+helpers are written from scratch, and `CosmoIconAlpha.dll` is a component of this project. What we
+reproduce is WE's public behaviour, as noted in the source comments:
+
+- **Wallpaper layer.** `FindWindow("Progman")` -> `SendMessageTimeout(progman, 0x052C, 0x0D, 0x01, ...)`
+  asks Explorer for a dedicated empty `WorkerW` ("same message and parameters Wallpaper Engine
+  sends"). Progman answers before the window is mapped, so we poll 25 x 30 ms for a visible
+  DefView-free WorkerW with a non-empty client rect (both the Windows 11 tree and the older
+  Explorer tree are handled). The window becomes `WS_CHILD | WS_VISIBLE`,
+  `WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE`, is `SetParent`-ed into that WorkerW, and is sized to the
+  whole virtual screen.
+
+      Progman
+       +- SHELLDLL_DefView  (WS_EX_LAYERED, icon alpha lives here)
+       |    +- SysListView32
+       +- WorkerW           (empty, spawned by 0x052C)  <-- our window lives here
+
+- **Icon layer.** Alpha is applied to the *sibling* `SHELLDLL_DefView` (`SetIconAlpha` in
+  `CosmoIconAlpha.dll`). DefView composites its whole subtree, so icons fade while the WorkerW
+  branch - not in that subtree - keeps rendering at full strength. Parenting into DefView would
+  fade wallpaper and icons together; that is the bug we came from. No process injection into
+  Explorer is used.
+
+- **Stateless re-apply ("same as WE's per-tick refresh")**&#8203;. `TickIconAlpha` runs on a 500 ms pump:
+  a new DefView after an Explorer restart picks the layered style back up with no extra plumbing.
+  `ApplyIconOpacityWhenReadyAsync` waits for `SysListView32` to exist at startup / after recovery.
+
+- **Explorer restart recovery.** WE treats the render surface as disposable; we do the same:
+  `DesktopLayer.Reset()` clears the host, `RecoverDesktopAsync()` rebuilds the WebView2 host and
+  `ReinjectIconOpacityAsync()` re-applies the alpha. `Fit()` deliberately does not re-parent,
+  because a dead WorkerW also means a dead WebView2 controller.
+
+
 ## Changed
 
 - **Cover art**: the SMTC thumbnail is now authoritative; online cover lookup was removed because it could overwrite the correct art with another track's.
