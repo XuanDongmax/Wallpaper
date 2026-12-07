@@ -68,13 +68,13 @@ Compared with upstream's settings.js we have 16 extra keys: 13 lyric options and
 - **Player**: size, X/Y, card/compact shape, vinyl disc, progress bar, glass blur/opacity, hide when idle / when paused.
 - **Analyzer**: spectrum on card, 4 spectrum styles (bars/mirror/wave/dots), analyzer panel, panel layout, audio reactivity, auto gain.
 - **Lyrics** (extended here — Style / Colors / Font): karaoke word-timing, multi-line display + line count, line gap, X/Y position, timing offset, **bilingual/translation line**, custom sung/unsung colors and their hues, font family, size, weight, stroke. These 13 keys (`lyricsmore`, `lyricslines`, `lyricsgap`, `lyricsx`, `lyricsbilingual`, `lyricscustom`, `lyricssung`, `lyricunsung`, `lyrichuesung`, `lyrichueunsung`, `lyricsfont`, `lyricsweight`, `lyricsstroke`) do not exist upstream.
+- <img width="604" height="801" alt="image" src="https://github.com/user-attachments/assets/4f55cba0-2b13-4ccf-a9c0-838d4e5601da" />
 - **Clock**: show, 24-hour, date, size, X/Y, font, glass box.
 - **General**: language (auto/en/ko/zh), online track info, HD cover, FPS limit, UI scale, **corner gear size/X/Y**, project links.
 - **Host commands used by the panel**: `bgimage` (file dialog), `span:` (which displays the wallpaper covers), `hit:` (click-through control rects), `lyricfetch:` (GET/POST proxy for the three lyric APIs), `pickimage`.
 - **Native Zufy panel**: desktop icon opacity, autostart toggle (Run key + /high, or the SCM service), per-display x 3-scenario playback rules (full-screen browsers/video, full-screen games, maximized windows → Keep running / Pause / Pause all / Stop all), install/uninstall the autostart service, and Exit.
 - The wallpaper settings interface can be dragged by holding down on its title bar.
 - The interface-hiding setting (for when nothing is playing) has been moved to the bottom-right corner of the screen; the size and position of the gear icon can be adjusted within the settings menu.
-<img width="604" height="801" alt="image" src="https://github.com/user-attachments/assets/4f55cba0-2b13-4ccf-a9c0-838d4e5601da" />
 <img width="436" height="258" alt="image" src="https://github.com/user-attachments/assets/dc26cec9-0655-42a1-ad04-01b0b181381f" />
 <img width="503" height="667" alt="image" src="https://github.com/user-attachments/assets/8eece625-4adb-4b28-8f42-9b3d6f3d3238" />
 
