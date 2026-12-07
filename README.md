@@ -1,80 +1,90 @@
-This PR brings the complete span-branch feature set (lineage of PR #1 / abd30a9) together with a rewritten lyric engine on top of 1.4.3.
+## Added
 
-## Lyrics engine
-- Ported TaskbarLyrics' LyricMatcher 1:1: 0-100 scoring, version-conflict rejection (live/remix/acoustic/现场/演唱会...), Jaro-Winkler fuzzy fallback with an 80-point admission cap, cross-script cap 94, segmented variant search.
-- Sources: NetEase Cloud Music (lv=-1 also returns UGC/version-specific lyrics; lv=1 silently returned nothing for some tracks), QQ Music (QRC word-timed decryption through a form POST), Kugou, LRCLIB.
-- SongId direct lookup from SMTC genres: when an id is present it is used EXCLUSIVELY, so a 吉他版 (guitar version) never picks up the original version's lyrics. Their first lines are 23s vs 0.77s apart, so mixing them desynchronises the whole song.
-- Fixed an infinite loop in the Jaro matcher (out-of-bounds guard) and the lyric-clear/hover deadlock.
-- Cover art: the SMTC thumbnail is authoritative; online cover search was removed because it could overwrite the correct art with another track's.
-- effectiveDuration fallback: timeline -> lyric end -> catalog duration.
+- **Multi-source lyric engine**: NetEase Cloud Music (lv=-1 also returns UGC / version-specific lyrics; lv=1 silently returned nothing for some tracks), QQ Music (QRC word-timed decryption via a form POST), Kugou and LRCLIB, with a host-side GET/POST proxy (`lyricfetch:`) for APIs without CORS.
+- **Strict identity matching** (TaskbarLyrics LyricMatcher port): 0-100 scoring, version-conflict rejection (live/remix/acoustic/现场/演唱会...), Jaro-Winkler fuzzy fallback with an 80-point admission cap, cross-script cap 94, segmented variant search.
+- **SongId direct lookup** from SMTC genres: when a song id is present it is used EXCLUSIVELY, so a 吉他版 (guitar version) never picks up the original's lyrics (first lines 23s vs 0.77s apart).
+- **Native settings panel** (`CosmoSettingsZufy.dll`) and **desktop icon opacity** (`CosmoIconAlpha.dll`), copied to the output by csproj.
+- **SCM autostart service** `CosmoPlayerStart` (WTSQueryUserToken wait-for-login), with a registry Run + /high fallback and clear error feedback.
+- **Explorer-restart recovery**: `RecoverDesktopAsync` rebuilds the WebView2 host and re-injects icon opacity (the 1.4.x path just closes on an Explorer restart).
+- **16 extra settings keys** over upstream: 13 lyric options + 3 corner-gear options (full list below).
+- **Custom 128x128 `icon.ico`** replaces the 1.4.1 program icon.
+- **The settings panel can be dragged by holding down on its title bar.**
+- **The "hide when nothing is playing" control now lives in the bottom-right gear menu**, and the gear's size and position are adjustable from the settings menu.
+-<img width="604" height="801" alt="image" src="https://github.com/user-attachments/assets/4f55cba0-2b13-4ccf-a9c0-838d4e5601da" />
+## Changed
 
-## Native / desktop features
-- Native settings panel (CosmoSettingsZufy.dll) and desktop icon opacity (CosmoIconAlpha.dll), copied to the output by csproj.
-- SCM autostart service CosmoPlayerStart (WTSQueryUserToken wait-for-login) with a registry Run + /high fallback and clear error feedback.
-- Span-based desktop attach with Explorer-restart recovery: RecoverDesktopAsync rebuilds the WebView2 host and re-injects icon opacity (the 1.4.x path just closes on an Explorer restart).
-- Multi-display selection, per-display pause rules, EN/ES/ZH tray menu.
+- **Cover art**: the SMTC thumbnail is now authoritative; online cover lookup was removed because it could overwrite the correct art with another track's.
+- **`effectiveDuration`** falls back: timeline -> lyric end -> catalog duration.
+- **`character.js`** carries both the 1.4.0 `textureGrad` fix and the 1.4.3 left-edge fade; `character.webp` is the re-rendered asset.
+- **Desktop attach, display selection and per-display pause rules** use the span lineage — functionally equivalent to 1.4.0, plus recovery. EN/ES/ZH tray menu retained.
+- **Second settings entry**: the tray menu's "Settings..." opens the native Zufy panel; `OpenDebugSettings()` falls back to the web panel if the DLL is missing. Both panels coexist.
+- **csproj** points at `..\icon.ico`; upstream `src/app.ico` remains but is unreferenced. `<Version>` is still **1.3.0** (span lineage) — please bump to 1.4.4+ when merging.
+
+## Fixed
+
+- Infinite loop in the Jaro matcher (out-of-bounds guard).
+- Lyric-clearing / hover deadlock.
+- The 1.4.0 "lyrics cleared -> script error" case (`nextText()` has `if (!lines) return ''`).
+- Character no longer forces a dark background (the 2 `app.js` lines from 1.4.0 are removed here too).
 
 ## Removed
-- SelfUpdate.cs and the update-check UI: no release lookups (by request).
-- Water-cooler support (CosmoWaterBlock.dll): specific to one cooler model.
 
-## Verification
-`dotnet build -c Release`: 0 errors / 0 warnings, with the two native DLLs copied by csproj.
-
-Note: this branch is based on abd30a9 (span lineage) plus our changes; the 1.4.1 icon and the 1.4.0/1.4.3 character edge fixes are included in the web assets. If you would rather keep automatic updates, just drop the SelfUpdate.cs deletion.
+- `SelfUpdate.cs` and the update-check UI: no release lookups (by request). See *For maintainers* below if you want it back.
+- `updatecheck` / `updatemode` settings, the "Update to x" button and the gear red-dot triggers (both CSS rules are kept).
+- Water-cooler support (`CosmoWaterBlock.dll`): specific to one cooler model.
+- `project.json` (already absent in this lineage).
 
 ---
 
-## Notes for the maintainer
+## Settings panel (full feature list)
 
-### 1. Keeping automatic updates (1.4.2)
+Compared with upstream's `settings.js` we have 16 extra keys (13 lyric + 3 corner-gear); the only key upstream has and we do not is `updatemode`. The web panel has 7 tabs, 4 with subpages; it can be dragged by its title bar.
 
-This branch removes the update machinery on purpose. To keep it when merging:
+- **Background** (Style / Colors / Effects / Image): 6 animated styles (silk, aurora, bloom, waves, nebula, gradient), motion intensity + speed, pattern size + angle, mouse interaction; 10 palettes (album, midnight, sunset, ocean, forest, neon, mono, rose, sand, ice, custom hue), hue, light/dark mood, idle theme, fixed accent + accent color; brightness, saturation, contrast, vignette, film grain, floating particles (amount/speed), render quality; custom background image via a native file dialog (`bgimage`) with dim + blur.
+- **Character**: show character, wind, nod to the beat, beat light, blinking, headphone equalizer.
+- **Player**: size, X/Y, card/compact shape, vinyl disc, progress bar, glass blur/opacity, hide when idle / when paused.
+- **Analyzer**: spectrum on card, 4 styles (bars/mirror/wave/dots), analyzer panel, panel layout, audio reactivity, auto gain.
+- **Lyrics** (Style / Colors / Font): karaoke word-timing, multi-line display + line count, line gap, X/Y position, timing offset, **bilingual/translation line**, custom sung/unsung colors and hues, font family, size, weight, stroke. The 13 keys `lyricsmore`, `lyricslines`, `lyricsgap`, `lyricsx`, `lyricsbilingual`, `lyricscustom`, `lyricssung`, `lyricunsung`, `lyrichuesung`, `lyrichueunsung`, `lyricsfont`, `lyricsweight`, `lyricsstroke` do not exist upstream.
+- **Clock**: show, 24-hour, date, size, X/Y, font, glass box.
+- **General**: language (auto/en/ko/zh), online track info, HD cover, FPS limit, UI scale, **corner gear size/X/Y**, project links. The idle-hiding control is reached from the bottom-right gear.
+- **Host commands used by the panel**: `bgimage` (file dialog), `span:` (which displays the wallpaper covers), `hit:` (click-through control rects), `lyricfetch:` (GET/POST lyric API proxy), `pickimage`.
+- **Native Zufy panel**: desktop icon opacity, autostart toggle (Run key + /high, or SCM service), per-display x 3-scenario playback rules (full-screen browsers/video, full-screen games, maximized windows -> Keep running / Pause / Pause all / Stop all), install/uninstall the autostart service, and Exit.
+- <img width="503" height="667" alt="image" src="https://github.com/user-attachments/assets/8eece625-4adb-4b28-8f42-9b3d6f3d3238" />
+## The corner gear (bottom-right)
 
-- Restore `src/SelfUpdate.cs` from `main`.
-- `src/Program.cs`: add `SelfUpdate.OnStart(args);` right after `Application.SetCompatibleTextRenderingDefault(false);` and `SelfUpdate.StartSuccessor();` after `Application.Run(form);`; restore the `cmd == "update"` (`StartUpdate`) and `openrelease` handlers in `WebMessageReceived`. Our Program.cs is from the span lineage, so those two calls are not present at all.
-- `web/js/settings.js`: restore `DEF.updatecheck`, the `updatecheck` row in `TABS[6].subs[1].rows`, the three `L.*.k.updatecheck` labels, `cosmoCheckUpdate()` (fetch `api.github.com/repos/cosmolabs-kr/Wallpaper/releases/latest`, 6-hour throttle, hourly `setInterval`, startup call, `newer()` version compare) and the `st-update` header button that posts `openrelease`; restore `gearBtn.classList.add('has-update')`. If you also want the 3-way Automatic / Notify / Off switch, restore `updatemode` from main's settings.js (that is the one setting key upstream has and we do not).
-- `web/js/bridge.js`: in the `m.t === 'version'` branch, call `window.cosmoCheckUpdate()` again — it currently only stores `window.__cosmoVersion`. The host still sends `{"t":"version","v":ProductVersion}` from Program.cs.
-- CSS needs no change: `.gear-btn.has-update` and `.st-update` are still in settings.css.
-- **Version number**: our csproj still says `<Version>1.3.0</Version>` (span lineage). SelfUpdate compares `ProductVersion` with the GitHub tag, so set it to 1.4.4 / 1.5.0 when merging, otherwise the app will treat 1.4.3 as newer and reinstall it at every start.
+`#gearBtn` opens the tabbed web settings panel. `cornergearsize` (50-200%, default 200) and `cornergearx` / `cornergeary` (0-100%) control its size and position under General; bridge.js registers it as a clickable control. In 1.4.2's *Notify* mode a new release adds a red dot (`.gear-btn.has-update::after`) and an "Update to x" header button (`.st-update`). We kept both CSS rules but removed every JS trigger, so the gear never shows a dot; restoring the update machinery below brings both back with no CSS work.
 
-### 2. Alignment with the latest release (1.4.3)
+
+- <img width="436" height="258" alt="image" src="https://github.com/user-attachments/assets/dc26cec9-0655-42a1-ad04-01b0b181381f" />
+
+## Alignment with the latest release (1.4.3)
 
 | Upstream change | State in this branch |
 | --- | --- |
-| 1.4.0 lyric-clear script error | Already safe — `nextText()` has `if (!lines) return ''` |
-| 1.4.0 vertical-line root cause (`textureGrad`) | Included in `character.js` |
-| 1.4.3 left-edge 2.5% fade + re-rendered `character.webp` | Included |
-| 1.4.0 character no longer forces a dark background | Included (2 lines removed from `app.js`) |
-| 1.4.1 program icon | Replaced by the contributor's custom `icon.ico` (128x128); upstream `src/app.ico` remains but is unreferenced (csproj uses `..\icon.ico`) |
-| 1.4.0 desktop-under-icons, display selection, per-display pause rules | Functionally equivalent via the span lineage, plus Explorer-restart recovery |
-| 1.4.2 automatic updates | Removed on purpose (see section 1) |
+| 1.4.0 lyric-clear script error | Already safe (`nextText()` guard) |
+| 1.4.0 vertical-line root cause (`textureGrad`) | Included |
+| 1.4.3 left-edge fade + re-rendered `character.webp` | Included |
+| 1.4.0 character no longer forces a dark background | Included |
+| 1.4.1 program icon | Replaced by custom `icon.ico`; `src/app.ico` unreferenced |
+| 1.4.0 desktop-under-icons / display selection / pause rules | Equivalent via span lineage + Explorer recovery |
+| 1.4.2 automatic updates | Removed on purpose |
 | `project.json` deletion | Not present |
-| csproj `Version` | Still 1.3.0 — please bump to 1.4.4+ |
-| README | Untouched (the fork carries the 1.4.3 README) |
+| csproj `Version` | Still 1.3.0, bump to 1.4.4+ |
+| README | Untouched (fork carries 1.4.3 README) |
 
-### 3. The corner gear (bottom-right settings button)
+## For maintainers: keeping automatic updates (1.4.2)
 
-`#gearBtn` is the small gear in the bottom-right corner; it opens the tabbed **web settings panel**. Its size and position are controlled by `cornergearsize` (50–200%, default 200) and `cornergearx` / `cornergeary` (0–100%) under General → Common, and bridge.js registers it as a clickable control. In 1.4.2's *Notify* mode a new release adds a red dot (`.gear-btn.has-update::after`) plus an "Update to x" button in the settings header (`.st-update`). We kept both CSS rules but removed every JS trigger (`cosmoCheckUpdate` is now a no-op, the button and `updatecheck` row are gone), so the gear never shows a dot. Restoring section 1 brings both back with no CSS work.
+- Restore `src/SelfUpdate.cs` from `main`.
+- `src/Program.cs`: add `SelfUpdate.OnStart(args);` after `Application.SetCompatibleTextRenderingDefault(false);` and `SelfUpdate.StartSuccessor();` after `Application.Run(form);`; restore the `cmd == "update"` (`StartUpdate`) and `openrelease` handlers. Our Program.cs is span lineage, so those two calls are absent.
+- `web/js/settings.js`: restore `DEF.updatecheck`, the `updatecheck` row in `TABS[6].subs[1].rows`, the three `L.*.k.updatecheck` labels, `cosmoCheckUpdate()` (releases/latest fetch, 6-hour throttle, hourly `setInterval`, startup call, `newer()` compare), the `st-update` button posting `openrelease`, and `gearBtn.classList.add('has-update')`. For the 3-way Automatic / Notify / Off switch also restore `updatemode` from main's settings.js.
+- `web/js/bridge.js`: call `window.cosmoCheckUpdate()` in the `m.t === 'version'` branch again (currently only `window.__cosmoVersion` is stored). The host still sends `{"t":"version","v":ProductVersion}`.
+- CSS needs no change (`.gear-btn.has-update`, `.st-update` remain).
+- **Version**: set `<Version>` to 1.4.4 / 1.5.0, otherwise the app treats 1.4.3 as newer and reinstalls it at every start.
 
-There is a **second settings entry**: the tray menu's "Settings..." opens the native Zufy panel. `OpenDebugSettings()` tries `OpenZufySettings()` first and falls back to the web panel if `CosmoSettingsZufy.dll` is missing, so both panels coexist. The native panel holds desktop icon opacity, autostart / high priority, per-display x per-scenario playback rules, SCM service install/uninstall and Exit.
+## Verification
 
-### 4. Settings panel additions (complete list)
+- `dotnet build -c Release`: 0 errors / 0 warnings; the two native DLLs are copied by csproj.
+- This branch is based on `abd30a9` (PR #1 span lineage) plus our changes.
 
-Compared with upstream's settings.js we have 16 extra keys: 13 lyric options and 3 corner-gear options; the only key upstream has and we do not is `updatemode`. The web panel has 7 tabs, 4 of them with subpages:
 
-- **Background** (Style / Colors / Effects / Image): 6 animated styles (silk, aurora, bloom, waves, nebula, gradient), motion intensity + speed, pattern size + angle, mouse interaction; 10 palettes (album, midnight, sunset, ocean, forest, neon, mono, rose, sand, ice, custom hue), hue, light/dark mood, idle theme, fixed accent + accent color; brightness, saturation, contrast, vignette, film grain, floating particles (amount/speed), render quality; custom background image picked through a native file dialog (`bgimage`) with dim + blur.
-- **Character**: show character, wind, nod to the beat, beat light, blinking, headphone equalizer.
-- **Player**: size, X/Y, card/compact shape, vinyl disc, progress bar, glass blur/opacity, hide when idle / when paused.
-- **Analyzer**: spectrum on card, 4 spectrum styles (bars/mirror/wave/dots), analyzer panel, panel layout, audio reactivity, auto gain.
-- **Lyrics** (extended here — Style / Colors / Font): karaoke word-timing, multi-line display + line count, line gap, X/Y position, timing offset, **bilingual/translation line**, custom sung/unsung colors and their hues, font family, size, weight, stroke. These 13 keys (`lyricsmore`, `lyricslines`, `lyricsgap`, `lyricsx`, `lyricsbilingual`, `lyricscustom`, `lyricssung`, `lyricunsung`, `lyrichuesung`, `lyrichueunsung`, `lyricsfont`, `lyricsweight`, `lyricsstroke`) do not exist upstream.
-- <img width="604" height="801" alt="image" src="https://github.com/user-attachments/assets/4f55cba0-2b13-4ccf-a9c0-838d4e5601da" />
-- **Clock**: show, 24-hour, date, size, X/Y, font, glass box.
-- **General**: language (auto/en/ko/zh), online track info, HD cover, FPS limit, UI scale, **corner gear size/X/Y**, project links.
-- **Host commands used by the panel**: `bgimage` (file dialog), `span:` (which displays the wallpaper covers), `hit:` (click-through control rects), `lyricfetch:` (GET/POST proxy for the three lyric APIs), `pickimage`.
-- **Native Zufy panel**: desktop icon opacity, autostart toggle (Run key + /high, or the SCM service), per-display x 3-scenario playback rules (full-screen browsers/video, full-screen games, maximized windows → Keep running / Pause / Pause all / Stop all), install/uninstall the autostart service, and Exit.
-- The wallpaper settings interface can be dragged by holding down on its title bar.
-- The interface-hiding setting (for when nothing is playing) has been moved to the bottom-right corner of the screen; the size and position of the gear icon can be adjusted within the settings menu.
-<img width="436" height="258" alt="image" src="https://github.com/user-attachments/assets/dc26cec9-0655-42a1-ad04-01b0b181381f" />
-<img width="503" height="667" alt="image" src="https://github.com/user-attachments/assets/8eece625-4adb-4b28-8f42-9b3d6f3d3238" />
 
